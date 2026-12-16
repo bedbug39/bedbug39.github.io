@@ -1,97 +1,182 @@
+(() => {
+  "use strict";
 
-document.addEventListener("DOMContentLoaded", () => {
   const root = document.documentElement;
   const themeToggle = document.getElementById("theme-toggle");
   const menuToggle = document.getElementById("menu-toggle");
   const navLinks = document.getElementById("nav-links");
   const year = document.getElementById("year");
+  const themeColor = document.querySelector('meta[name="theme-color"]');
+  const certificateDialog = document.getElementById("certificate-dialog");
+  const certificateImage = document.getElementById("certificate-image");
+  const certificateTitle = document.getElementById("certificate-dialog-title");
+  const certificateClose = document.getElementById("certificate-close");
+
+  const setThemeColor = (theme) => {
+    themeColor?.setAttribute("content", theme === "dark" ? "#20252a" : "#f7f3e6");
+  };
+
+  const updateThemeButton = () => {
+    if (!themeToggle) return;
+    const dark = root.dataset.theme === "dark";
+    themeToggle.textContent = dark ? "☀" : "☾";
+    themeToggle.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+    setThemeColor(dark ? "dark" : "light");
+  };
+
+  const saveTheme = (theme) => {
+    try {
+      localStorage.setItem("portfolio-theme", theme);
+    } catch {
+      // Theme still works for the current page even if storage is unavailable.
+    }
+  };
+
+  const closeMenu = () => {
+    navLinks?.classList.remove("open");
+    menuToggle?.setAttribute("aria-expanded", "false");
+    menuToggle?.setAttribute("aria-label", "Open navigation");
+  };
+
+  const setActiveSection = (id) => {
+    document.querySelectorAll('.nav-links a[data-section]').forEach((link) => {
+      const active = link.dataset.section === id;
+      link.classList.toggle("active", active);
+      if (active) link.setAttribute("aria-current", "location");
+      else link.removeAttribute("aria-current");
+    });
+  };
 
   if (year) year.textContent = new Date().getFullYear();
-
-  // Theme
-  const savedTheme = localStorage.getItem("portfolio-theme");
-  const systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-  const initialTheme = savedTheme || (systemDark ? "dark" : "light");
-  root.setAttribute("data-theme", initialTheme);
-
-  const updateThemeIcon = () => {
-    if (!themeToggle) return;
-    themeToggle.textContent = root.getAttribute("data-theme") === "dark" ? "☀" : "☾";
-    themeToggle.setAttribute(
-      "aria-label",
-      root.getAttribute("data-theme") === "dark" ? "Switch to light mode" : "Switch to dark mode"
-    );
-  };
-
-  updateThemeIcon();
+  updateThemeButton();
 
   themeToggle?.addEventListener("click", () => {
-    const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
-    root.setAttribute("data-theme", next);
-    localStorage.setItem("portfolio-theme", next);
-    updateThemeIcon();
+    const next = root.dataset.theme === "dark" ? "light" : "dark";
+    root.dataset.theme = next;
+    saveTheme(next);
+    updateThemeButton();
   });
 
-  // Mobile nav
   menuToggle?.addEventListener("click", () => {
+    if (!navLinks) return;
     const open = navLinks.classList.toggle("open");
     menuToggle.setAttribute("aria-expanded", String(open));
+    menuToggle.setAttribute("aria-label", open ? "Close navigation" : "Open navigation");
   });
 
-  navLinks?.querySelectorAll("a").forEach(a => {
-    a.addEventListener("click", () => {
-      navLinks.classList.remove("open");
-      menuToggle?.setAttribute("aria-expanded", "false");
-    });
+  navLinks?.querySelectorAll("a").forEach((link) => {
+    link.addEventListener("click", closeMenu);
   });
 
-  // Scrollspy / active section in top-right nav
-  const sections = [...document.querySelectorAll("main section[id]")];
-  const links = [...document.querySelectorAll('.nav-links a[data-section]')];
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && navLinks?.classList.contains("open")) closeMenu();
+  });
 
-  const setActive = (id) => {
-    links.forEach(link => {
-      link.classList.toggle("active", link.dataset.section === id);
-    });
+  document.addEventListener("click", (event) => {
+    if (!navLinks?.classList.contains("open")) return;
+    if (navLinks.contains(event.target) || menuToggle?.contains(event.target)) return;
+    closeMenu();
+  });
+
+  window.addEventListener("resize", () => {
+    if (window.innerWidth > 1040) closeMenu();
+  });
+
+  const projectButtons = [...document.querySelectorAll(".project-toggle")];
+
+  const closeProjectPanel = (button) => {
+    const panel = document.getElementById(button.dataset.target || "");
+    if (!panel) return;
+    panel.hidden = true;
+    button.setAttribute("aria-expanded", "false");
+    button.textContent = button.dataset.closedLabel || "Details";
   };
 
-  const observer = new IntersectionObserver(
-    entries => {
-      const visible = entries
-        .filter(entry => entry.isIntersecting)
-        .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
-
-      if (visible.length) setActive(visible[0].target.id);
-    },
-    {
-      rootMargin: "-24% 0px -58% 0px",
-      threshold: [0.05, 0.2, 0.5, 0.8]
-    }
-  );
-
-  sections.forEach(section => observer.observe(section));
-
-  // Keep the active state correct near the bottom of the page.
-  // CV is the final section, so when the user reaches the page bottom, CV should be active.
-  window.addEventListener("scroll", () => {
-    if ((window.innerHeight + window.scrollY) >= document.body.offsetHeight - 4) {
-      const lastSection = sections[sections.length - 1];
-      if (lastSection) setActive(lastSection.id);
-    }
-  }, { passive: true });
-});
-
-
-document.addEventListener("DOMContentLoaded", () => {
-  document.querySelectorAll(".project-toggle").forEach(button => {
+  projectButtons.forEach((button) => {
     button.addEventListener("click", () => {
-      const panel = document.getElementById(button.dataset.target);
+      const panel = document.getElementById(button.dataset.target || "");
       if (!panel) return;
 
       const opening = panel.hidden;
-      panel.hidden = !opening;
-      button.textContent = opening ? "Close" : "Design";
-      button.setAttribute("aria-expanded", String(opening));
+
+      if (opening) {
+        projectButtons.forEach((otherButton) => {
+          if (otherButton !== button) closeProjectPanel(otherButton);
+        });
+        panel.hidden = false;
+        button.setAttribute("aria-expanded", "true");
+        button.textContent = button.dataset.openLabel || "Close";
+      } else {
+        closeProjectPanel(button);
+      }
     });
   });
-});
+
+  const openCertificate = (button) => {
+    if (!certificateDialog || !certificateImage || !certificateTitle) return;
+
+    const src = button.dataset.certificate;
+    const title = button.dataset.title || "Certificate";
+    const rotation = button.dataset.rotation || "0";
+    if (!src) return;
+
+    if (typeof certificateDialog.showModal !== "function") {
+      window.open(src, "_blank", "noopener,noreferrer");
+      return;
+    }
+
+    certificateTitle.textContent = title;
+    certificateImage.src = src;
+    certificateImage.alt = `${title} certificate awarded to Siam Ibne Sarwar`;
+    certificateImage.dataset.rotation = rotation;
+    document.body.classList.add("dialog-open");
+    certificateDialog.showModal();
+  };
+
+  document.querySelectorAll(".certificate-button").forEach((button) => {
+    button.addEventListener("click", () => openCertificate(button));
+  });
+
+  certificateClose?.addEventListener("click", () => certificateDialog?.close());
+
+  certificateDialog?.addEventListener("click", (event) => {
+    if (event.target === certificateDialog) certificateDialog.close();
+  });
+
+  certificateDialog?.addEventListener("close", () => {
+    document.body.classList.remove("dialog-open");
+    if (certificateImage) {
+      certificateImage.removeAttribute("src");
+      certificateImage.removeAttribute("data-rotation");
+      certificateImage.alt = "";
+    }
+  });
+
+  const sections = [...document.querySelectorAll("main section[id]")];
+  if ("IntersectionObserver" in window && sections.length) {
+    const visible = new Map();
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) visible.set(entry.target.id, entry.intersectionRatio);
+        else visible.delete(entry.target.id);
+      });
+
+      if (visible.size) {
+        const [id] = [...visible.entries()].sort((a, b) => b[1] - a[1])[0];
+        setActiveSection(id);
+      }
+    }, {
+      rootMargin: "-22% 0px -58% 0px",
+      threshold: [0.05, 0.2, 0.5, 0.8]
+    });
+
+    sections.forEach((section) => observer.observe(section));
+  }
+
+  window.addEventListener("scroll", () => {
+    if ((window.innerHeight + window.scrollY) >= document.documentElement.scrollHeight - 4) {
+      const lastSection = sections.at(-1);
+      if (lastSection) setActiveSection(lastSection.id);
+    }
+  }, { passive: true });
+})();
