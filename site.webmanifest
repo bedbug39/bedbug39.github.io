@@ -1,9 +1,18 @@
 {
-  "name": "Siam Ibne Sarwar (Sinan) \u2014 Engineering Portfolio",
+  "name": "Siam Ibne Sarwar (Sinan) — Engineering Portfolio",
   "short_name": "Sinan Portfolio",
+  "description": "Engineering portfolio focused on robotics, mechanical design, fabrication and hardware integration.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#f7f3e6",
   "theme_color": "#f7f3e6",
-  "icons": []
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
 }
